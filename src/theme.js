@@ -1,5 +1,6 @@
-// design-system/src/theme.js
-import { THEME_STORAGE_KEY, resolveInitialTheme, nextTheme } from '../../shared/theme/index.mjs';
+import { THEME_STORAGE_KEY, resolveInitialTheme, nextTheme } from './theme-helpers.js';
+
+export { THEME_STORAGE_KEY, resolveInitialTheme, nextTheme };
 
 function readStored() {
   try {
