@@ -5,7 +5,10 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "build": "node scripts/build-static.mjs && node scripts/check-static.mjs"
+    "lint": "node scripts/lint.mjs",
+    "check": "node scripts/check-static.mjs",
+    "build": "node scripts/build-static.mjs && node scripts/check-static.mjs",
+    "evals": "node scripts/run-evals.mjs"
   },
   "license": "MIT",
   "devDependencies": {
