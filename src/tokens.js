@@ -1,3 +1,5 @@
+import { contrastRatio } from './theme-tokens.js';
+
 export const tokens = {
   color: {
     background: '#ffffff',
@@ -44,18 +46,7 @@ export const currentGuidance = [
   }
 ];
 
-function luminance(hex) {
-  const rgb = hex.match(/[a-f0-9]{2}/gi)
-    .map((value) => parseInt(value, 16) / 255)
-    .map((value) => (value <= 0.03928 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4)));
-  return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
-}
-
-export function contrastPair(a, b) {
-  const x = luminance(a);
-  const y = luminance(b);
-  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
-}
+export const contrastPair = contrastRatio;
 
 export function getContrastSummary() {
   return [

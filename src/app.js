@@ -1,68 +1,138 @@
-// ===== src/theme.js =====
-const __m1__Users_tarunagarwal_Documents_1_App_Developement_Tarun_Open_Access_UK_design_system_src_theme_js = (() => {
-// design-system/src/theme.js
+// ===== src/theme-tokens.js =====
+const __m1_src_theme_tokens_js = (() => {
+// Canonical values for the colour tokens declared in styles.css.
+// test/contrast.test.js parses styles.css and fails when these drift apart,
+// so this is the single source of truth for contrast checks and token exports.
 
-function readStored() {
-  try {
-    return window.localStorage.getItem(THEME_STORAGE_KEY);
-  } catch {
-    return null;
+const themeTokens = {
+  light: {
+    paper: '#faf9f5',
+    'paper-2': '#f5f4ee',
+    surface: '#ffffff',
+    ink: '#1f1e1c',
+    'ink-muted': '#56524a',
+    accent: '#b03a0b',
+    'accent-ink': '#ffffff',
+    'accent-soft': '#f6e7df',
+    teal: '#0f5b5b',
+    success: '#1a6a3c',
+    warning: '#8a5a00',
+    danger: '#b42318',
+    line: '#8f8b80',
+    'focus-ring': '#b03a0b'
+  },
+  dark: {
+    paper: '#1c1a17',
+    'paper-2': '#262320',
+    surface: '#2b2824',
+    ink: '#f6f4ee',
+    'ink-muted': '#bdb7ab',
+    accent: '#e8997a',
+    'accent-ink': '#1c1a17',
+    'accent-soft': '#3a2c25',
+    teal: '#5fc9c9',
+    success: '#5fd08a',
+    warning: '#e0b150',
+    danger: '#f0857c',
+    line: '#787266',
+    'focus-ring': '#e8997a'
   }
+};
+
+// Every foreground/background pairing the components rely on. `min` is the
+// WCAG 2.2 threshold: 4.5 for body text (1.4.3 AA), 3 for non-text UI (1.4.11).
+const contrastPairs = [
+  { name: 'Body text', foreground: 'ink', background: 'paper', min: 7 },
+  { name: 'Card text', foreground: 'ink', background: 'surface', min: 4.5 },
+  { name: 'Panel text', foreground: 'ink', background: 'paper-2', min: 4.5 },
+  { name: 'Secondary text', foreground: 'ink-muted', background: 'paper', min: 4.5 },
+  { name: 'Secondary text on card', foreground: 'ink-muted', background: 'surface', min: 4.5 },
+  { name: 'Primary action', foreground: 'accent-ink', background: 'accent', min: 4.5 },
+  { name: 'Tag text', foreground: 'accent', background: 'accent-soft', min: 4.5 },
+  { name: 'Link text', foreground: 'teal', background: 'paper', min: 4.5 },
+  { name: 'Success text', foreground: 'success', background: 'paper', min: 4.5 },
+  { name: 'Warning text', foreground: 'warning', background: 'paper', min: 4.5 },
+  { name: 'Error text', foreground: 'danger', background: 'paper', min: 4.5 },
+  { name: 'Focus indicator', foreground: 'focus-ring', background: 'paper', min: 3 },
+  { name: 'Focus indicator on card', foreground: 'focus-ring', background: 'surface', min: 3 },
+  { name: 'Border and divider', foreground: 'line', background: 'paper', min: 3 }
+];
+
+const HEX_COLOR = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
+
+function normalizeHex(value) {
+  if (typeof value !== 'string') {
+    throw new TypeError(`Expected a hex colour string, received ${typeof value}`);
+  }
+  const hex = value.trim();
+  if (!HEX_COLOR.test(hex)) {
+    throw new Error(`Invalid hex colour: ${value}`);
+  }
+  const body = hex.slice(1);
+  const full = body.length === 3
+    ? body.split('').map((char) => char + char).join('')
+    : body;
+  return `#${full.toLowerCase()}`;
 }
 
-function writeStored(value) {
-  try {
-    window.localStorage.setItem(THEME_STORAGE_KEY, value);
-  } catch {
-    /* private mode: theme still applies for this session */
-  }
+function linearChannel(channel) {
+  return channel <= 0.03928
+    ? channel / 12.92
+    : Math.pow((channel + 0.055) / 1.055, 2.4);
 }
 
-function apply(theme, toggle) {
-  document.documentElement.setAttribute('data-theme', theme);
-  if (toggle) {
-    toggle.setAttribute('aria-pressed', String(theme === 'dark'));
-    toggle.textContent = theme === 'dark' ? 'Light theme' : 'Dark theme';
-  }
+function relativeLuminance(value) {
+  const hex = normalizeHex(value);
+  const channels = [1, 3, 5].map((offset) => parseInt(hex.slice(offset, offset + 2), 16) / 255);
+  return 0.2126 * linearChannel(channels[0])
+    + 0.7152 * linearChannel(channels[1])
+    + 0.0722 * linearChannel(channels[2]);
 }
 
-function initTheme(toggleSelector = '#theme-toggle') {
-  const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
-  const toggle = document.querySelector(toggleSelector);
-  let theme = resolveInitialTheme({ stored: readStored(), prefersDark });
-  apply(theme, toggle);
+function contrastRatio(a, b) {
+  const first = relativeLuminance(a);
+  const second = relativeLuminance(b);
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
 
-  toggle?.addEventListener('click', () => {
-    theme = nextTheme(theme);
-    apply(theme, toggle);
-    writeStored(theme);
+function ratingFor(ratio, min = 4.5) {
+  if (ratio >= 7) return 'AAA';
+  if (ratio >= 4.5) return 'AA';
+  if (ratio >= 3) return 'AA large';
+  return ratio >= min ? 'AA' : 'Review';
+}
+
+function evaluateThemeContrast(theme, tokenSet = themeTokens[theme]) {
+  if (!tokenSet) throw new Error(`Unknown theme: ${theme}`);
+
+  return contrastPairs.map((pair) => {
+    const foreground = tokenSet[pair.foreground];
+    const background = tokenSet[pair.background];
+    const raw = contrastRatio(foreground, background);
+    return {
+      theme,
+      name: pair.name,
+      foreground,
+      background,
+      ratio: Number(raw.toFixed(2)),
+      min: pair.min,
+      rating: ratingFor(raw, pair.min),
+      passes: raw >= pair.min
+    };
   });
 }
 
-return { initTheme };
-})();
-
-// ===== ../shared/theme/index.mjs =====
-const __m2__Users_tarunagarwal_Documents_1_App_Developement_Tarun_Open_Access_UK_shared_theme_index_mjs = (() => {
-// shared/theme/index.mjs
-const THEME_STORAGE_KEY = 'open-access-uk:theme';
-
-const VALID = new Set(['light', 'dark']);
-
-function resolveInitialTheme({ stored, prefersDark } = {}) {
-  if (VALID.has(stored)) return stored;
-  return prefersDark ? 'dark' : 'light';
+function evaluateAllThemeContrast() {
+  return ['light', 'dark'].flatMap((theme) => evaluateThemeContrast(theme));
 }
 
-function nextTheme(current) {
-  return current === 'dark' ? 'light' : 'dark';
-}
-
-return { THEME_STORAGE_KEY, resolveInitialTheme, nextTheme };
+return { themeTokens, contrastPairs, normalizeHex, relativeLuminance, contrastRatio, ratingFor, evaluateThemeContrast, evaluateAllThemeContrast };
 })();
 
 // ===== src/tokens.js =====
-const __m3__Users_tarunagarwal_Documents_1_App_Developement_Tarun_Open_Access_UK_design_system_src_tokens_js = (() => {
+const __m2_src_tokens_js = (() => {
+const { contrastRatio: contrastRatio } = __m1_src_theme_tokens_js;
+
 const tokens = {
   color: {
     background: '#ffffff',
@@ -109,18 +179,7 @@ const currentGuidance = [
   }
 ];
 
-function luminance(hex) {
-  const rgb = hex.match(/[a-f0-9]{2}/gi)
-    .map((value) => parseInt(value, 16) / 255)
-    .map((value) => (value <= 0.03928 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4)));
-  return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
-}
-
-function contrastPair(a, b) {
-  const x = luminance(a);
-  const y = luminance(b);
-  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
-}
+const contrastPair = contrastRatio;
 
 function getContrastSummary() {
   return [
@@ -463,38 +522,97 @@ function parseSavedShortlist(value, components = componentPatterns) {
 return { tokens, currentGuidance, contrastPair, getContrastSummary, componentPatterns, filterComponentInventory, createTokenExport, createComponentRecipe, createDesignSystemHandoff, createLocalActionPack, serializeSavedShortlist, parseSavedShortlist };
 })();
 
-// ===== generated dependency bindings =====
+// ===== src/theme-helpers.js =====
+const __m3_src_theme_helpers_js = (() => {
+// Shared theme helpers, kept dependency-free so they can be unit tested
+// without a browser or a parent shared/ directory.
+const THEME_STORAGE_KEY = 'open-access-uk:theme';
 
-const { initTheme: initTheme } = __m1__Users_tarunagarwal_Documents_1_App_Developement_Tarun_Open_Access_UK_design_system_src_theme_js;
+const VALID_THEMES = new Set(['light', 'dark']);
 
-const { THEME_STORAGE_KEY: THEME_STORAGE_KEY, resolveInitialTheme: resolveInitialTheme, nextTheme: nextTheme } = __m2__Users_tarunagarwal_Documents_1_App_Developement_Tarun_Open_Access_UK_shared_theme_index_mjs;
+function resolveInitialTheme({ stored, prefersDark } = {}) {
+  if (VALID_THEMES.has(stored)) return stored;
+  return prefersDark ? 'dark' : 'light';
+}
 
-const { tokens: tokens, currentGuidance: currentGuidance, contrastPair: contrastPair, getContrastSummary: getContrastSummary, componentPatterns: componentPatterns, filterComponentInventory: filterComponentInventory, createTokenExport: createTokenExport, createComponentRecipe: createComponentRecipe, createDesignSystemHandoff: createDesignSystemHandoff, createLocalActionPack: createLocalActionPack, serializeSavedShortlist: serializeSavedShortlist, parseSavedShortlist: parseSavedShortlist } = __m3__Users_tarunagarwal_Documents_1_App_Developement_Tarun_Open_Access_UK_design_system_src_tokens_js;
+function nextTheme(current) {
+  return current === 'dark' ? 'light' : 'dark';
+}
 
-// ===== src/app.js =====
-// ===== src/app.js =====
+return { THEME_STORAGE_KEY, resolveInitialTheme, nextTheme };
+})();
 
-// ===== src/app.js =====
+// ===== src/theme.js =====
+const __m4_src_theme_js = (() => {
+const { THEME_STORAGE_KEY: THEME_STORAGE_KEY, resolveInitialTheme: resolveInitialTheme, nextTheme: nextTheme } = __m3_src_theme_helpers_js;
 
-// ===== src/app.js =====
 
+function readStored() {
+  try {
+    return window.localStorage.getItem(THEME_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeStored(value) {
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, value);
+  } catch {
+    /* private mode: theme still applies for this session */
+  }
+}
+
+function apply(theme, toggle) {
+  document.documentElement.setAttribute('data-theme', theme);
+  if (toggle) {
+    toggle.setAttribute('aria-pressed', String(theme === 'dark'));
+    toggle.textContent = theme === 'dark' ? 'Light theme' : 'Dark theme';
+  }
+}
+
+function initTheme(toggleSelector = '#theme-toggle') {
+  const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false;
+  const toggle = document.querySelector(toggleSelector);
+  let theme = resolveInitialTheme({ stored: readStored(), prefersDark });
+  apply(theme, toggle);
+
+  toggle?.addEventListener('click', () => {
+    theme = nextTheme(theme);
+    apply(theme, toggle);
+    writeStored(theme);
+  });
+}
+
+return { initTheme };
+})();
+
+// ===== src/app.source.js =====
+const { componentPatterns: componentPatterns, createComponentRecipe: createComponentRecipe, createDesignSystemHandoff: createDesignSystemHandoff, createLocalActionPack: createLocalActionPack, createTokenExport: createTokenExport, currentGuidance: currentGuidance, filterComponentInventory: filterComponentInventory, parseSavedShortlist: parseSavedShortlist, serializeSavedShortlist: serializeSavedShortlist, tokens: tokens } = __m2_src_tokens_js;
+const { evaluateAllThemeContrast: evaluateAllThemeContrast } = __m1_src_theme_tokens_js;
+const { initTheme: initTheme } = __m4_src_theme_js;
 
 const tokensMount = document.querySelector('#tokens');
 const patternMount = document.querySelector('#patterns');
 const patternFiltersMount = document.querySelector('#pattern-filters');
 const contrastMount = document.querySelector('#contrast');
 const currentGuidanceMount = document.querySelector('#current-guidance');
+const statusRegion = document.querySelector('#copy-status');
 const shortlistStorageKey = 'open-access-uk.component-shortlist';
 let savedShortlist = loadSavedShortlist();
 
 function escapeHtml(value = '') {
-  return value.replace(/[&<>"']/g, (char) => ({
+  return String(value ?? '').replace(/[&<>"']/g, (char) => ({
     '&': '&amp;',
     '<': '&lt;',
     '>': '&gt;',
     '"': '&quot;',
     "'": '&#39;'
   })[char]);
+}
+
+function announce(message) {
+  if (statusRegion) statusRegion.textContent = message;
 }
 
 tokensMount.innerHTML = `<div class="token-actions">
@@ -505,18 +623,19 @@ tokensMount.innerHTML = `<div class="token-actions">
 </div>
 ${Object.entries(tokens.color).map(([name, value]) => `
     <article class="card token-card">
-      <span class="swatch" style="background:${value}"></span>
-      <h2>${name}</h2>
-      <p><code>${value}</code></p>
+      <span class="swatch" style="background:${escapeHtml(value)}"></span>
+      <h2>${escapeHtml(name)}</h2>
+      <p><code>${escapeHtml(value)}</code></p>
     </article>
   `).join('')}`;
 
-contrastMount.innerHTML = getContrastSummary().map((item) => `
+contrastMount.innerHTML = evaluateAllThemeContrast().map((item) => `
   <tr>
-    <th scope="row">${item.name}</th>
-    <td><code>${item.foreground}</code> on <code>${item.background}</code></td>
+    <th scope="row">${escapeHtml(item.name)}</th>
+    <td>${escapeHtml(item.theme)}</td>
+    <td><code>${escapeHtml(item.foreground)}</code> on <code>${escapeHtml(item.background)}</code></td>
     <td>${item.ratio}:1</td>
-    <td><span class="tag">${item.rating}</span></td>
+    <td><span class="tag">${escapeHtml(item.rating)}</span></td>
   </tr>
 `).join('');
 
@@ -524,18 +643,19 @@ function renderPatternFilters() {
   const types = ['all', ...new Set(componentPatterns.flatMap((pattern) => pattern.types))];
   patternFiltersMount.innerHTML = `<label for="pattern-type">Pattern type</label>
     <select id="pattern-type" name="pattern-type">
-      ${types.map((type) => `<option value="${type}">${escapeHtml(type === 'all' ? 'All pattern types' : type)}</option>`).join('')}
+      ${types.map((type) => `<option value="${escapeHtml(type)}">${escapeHtml(type === 'all' ? 'All pattern types' : type)}</option>`).join('')}
     </select>`;
 }
 
-function renderPatterns() {
+function renderPatterns({ focusPattern } = {}) {
   const type = document.querySelector('#pattern-type')?.value || 'all';
   const filtered = filterComponentInventory(componentPatterns, { type });
 
   patternMount.innerHTML = filtered.map((pattern) => {
     const recipe = createComponentRecipe(pattern);
+    const isShortlisted = savedShortlist.includes(pattern.name);
     return `
-    <article class="card pattern-card${savedShortlist.includes(pattern.name) ? ' is-shortlisted' : ''}">
+    <article class="card pattern-card${isShortlisted ? ' is-shortlisted' : ''}">
       <div class="card-header">
         <h2>${escapeHtml(pattern.name)}</h2>
         <span class="tag">${escapeHtml(pattern.status)}</span>
@@ -554,12 +674,18 @@ function renderPatterns() {
       </details>
       <div class="pattern-actions">
         <button type="button" class="copy-snippet" data-snippet="${escapeHtml(pattern.snippet)}" aria-label="Copy ${escapeHtml(pattern.name)} snippet">Copy snippet</button>
-        <button type="button" class="secondary copy-recipe" data-pattern-name="${escapeHtml(pattern.name)}">Copy recipe</button>
-        <button type="button" class="secondary toggle-shortlist" data-pattern-name="${escapeHtml(pattern.name)}" aria-pressed="${savedShortlist.includes(pattern.name)}">${savedShortlist.includes(pattern.name) ? 'Saved' : 'Save'}</button>
+        <button type="button" class="secondary copy-recipe" data-pattern-name="${escapeHtml(pattern.name)}" aria-label="Copy ${escapeHtml(pattern.name)} implementation recipe">Copy recipe</button>
+        <button type="button" class="secondary toggle-shortlist" data-pattern-name="${escapeHtml(pattern.name)}" aria-pressed="${isShortlisted}" aria-label="Save ${escapeHtml(pattern.name)} to shortlist">${isShortlisted ? 'Saved' : 'Save'}</button>
       </div>
     </article>
   `;
   }).join('');
+
+  if (focusPattern) {
+    const restored = [...patternMount.querySelectorAll('.toggle-shortlist')]
+      .find((button) => button.dataset.patternName === focusPattern);
+    restored?.focus();
+  }
 }
 
 function renderCurrentGuidance() {
@@ -587,88 +713,151 @@ function saveShortlist() {
 }
 
 function downloadJson(filename, json) {
+  if (typeof URL?.createObjectURL !== 'function') return false;
+
   const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;
+  link.rel = 'noopener';
+  link.style.display = 'none';
+  document.body.append(link);
   link.click();
-  URL.revokeObjectURL(url);
+  link.remove();
+
+  // Revoke after the browser has had a chance to start the download.
+  const view = document.defaultView;
+  if (view?.setTimeout) {
+    view.setTimeout(() => URL.revokeObjectURL(url), 0);
+  } else {
+    URL.revokeObjectURL(url);
+  }
+
+  return true;
 }
 
 async function copyText(value) {
+  const text = String(value ?? '');
+
   if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(value);
-    return;
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Permission denied or insecure context: fall back to the legacy path.
+    }
   }
 
-  const field = document.createElement('textarea');
-  field.value = value;
-  field.setAttribute('readonly', '');
-  field.style.position = 'fixed';
-  field.style.left = '-9999px';
-  document.body.append(field);
-  field.select();
-  document.execCommand('copy');
-  field.remove();
+  try {
+    const field = document.createElement('textarea');
+    field.value = text;
+    field.setAttribute('readonly', '');
+    field.style.position = 'fixed';
+    field.style.left = '-9999px';
+    document.body.append(field);
+    field.select();
+    const copied = typeof document.execCommand === 'function' ? document.execCommand('copy') : false;
+    field.remove();
+    return Boolean(copied);
+  } catch {
+    return false;
+  }
+}
+
+function setCopyFeedback(button, copied, label) {
+  if (!button) return;
+  const idleLabel = button.dataset.idleLabel || button.textContent;
+  button.dataset.idleLabel = idleLabel;
+  button.dataset.copyState = copied ? 'copied' : 'failed';
+  button.textContent = copied ? 'Copied' : 'Copy failed';
+  announce(`${copied ? 'Copied' : 'Could not copy'} ${label || idleLabel}`.trim());
+
+  const view = button.ownerDocument?.defaultView;
+  if (view?.setTimeout) {
+    view.setTimeout(() => {
+      button.textContent = idleLabel;
+      delete button.dataset.copyState;
+    }, 2000);
+  }
 }
 
 renderPatternFilters();
 renderPatterns();
 renderCurrentGuidance();
-patternFiltersMount.addEventListener('change', renderPatterns);
+patternFiltersMount.addEventListener('change', () => renderPatterns());
+
 tokensMount.addEventListener('click', async (event) => {
+  const button = event.target.closest?.('button');
+  if (!button || !tokensMount.contains(button)) return;
+
   const exported = createTokenExport(tokens);
 
-  if (event.target.closest('#copy-css-tokens')) {
-    await copyText(exported.css);
-    event.target.textContent = 'Copied';
+  if (button.id === 'copy-css-tokens') {
+    setCopyFeedback(button, await copyText(exported.css), 'CSS tokens');
   }
 
-  if (event.target.closest('#download-json-tokens')) {
+  if (button.id === 'download-json-tokens') {
     downloadJson(exported.filename, exported.json);
   }
 
-  if (event.target.closest('#copy-design-handoff')) {
-    await copyText(createDesignSystemHandoff(componentPatterns, tokens).markdown);
-    event.target.textContent = 'Copied';
+  if (button.id === 'copy-design-handoff') {
+    setCopyFeedback(
+      button,
+      await copyText(createDesignSystemHandoff(componentPatterns, tokens).markdown),
+      'design handoff'
+    );
   }
 
-  if (event.target.closest('#copy-local-action-pack')) {
-    await copyText(createLocalActionPack(componentPatterns, savedShortlist).markdown);
-    event.target.textContent = 'Copied';
+  if (button.id === 'copy-local-action-pack') {
+    setCopyFeedback(
+      button,
+      await copyText(createLocalActionPack(componentPatterns, savedShortlist).markdown),
+      'local action pack'
+    );
   }
 });
 
 patternMount.addEventListener('click', async (event) => {
-  const button = event.target.closest('.copy-snippet');
-  const recipeButton = event.target.closest('.copy-recipe');
-  const shortlistButton = event.target.closest('.toggle-shortlist');
+  const button = event.target.closest?.('button');
+  if (!button) return;
 
-  if (shortlistButton) {
-    const patternName = shortlistButton.dataset.patternName;
+  const patternName = button.dataset.patternName;
+
+  if (button.classList.contains('toggle-shortlist')) {
     savedShortlist = savedShortlist.includes(patternName)
       ? savedShortlist.filter((name) => name !== patternName)
       : [...savedShortlist, patternName];
     saveShortlist();
-    renderPatterns();
+    renderPatterns({ focusPattern: patternName });
     return;
   }
 
-  if (recipeButton) {
-    const pattern = componentPatterns.find((item) => item.name === recipeButton.dataset.patternName);
+  if (button.classList.contains('copy-recipe')) {
+    const pattern = componentPatterns.find((item) => item.name === patternName);
     if (!pattern) return;
-    await copyText(createComponentRecipe(pattern).markdown);
-    recipeButton.textContent = 'Copied';
+    setCopyFeedback(button, await copyText(createComponentRecipe(pattern).markdown), `${pattern.name} recipe`);
     return;
   }
 
-  if (!button) return;
-
-  await copyText(button.dataset.snippet);
-  button.textContent = 'Copied';
+  if (button.classList.contains('copy-snippet')) {
+    setCopyFeedback(button, await copyText(button.dataset.snippet), `${patternName || 'component'} snippet`);
+  }
 });
 
 initTheme('#theme-toggle');
+
+const skipLink = document.querySelector('.skip-link');
+skipLink?.addEventListener('click', (event) => {
+  const hash = skipLink.getAttribute('href') || '';
+  if (!hash.startsWith('#')) return;
+  const target = document.querySelector(hash);
+  if (!target) return;
+
+  event.preventDefault();
+  if (typeof target.focus === 'function') target.focus();
+  target.scrollIntoView?.();
+  document.defaultView?.history?.replaceState?.(null, '', hash);
+});
 
 const pgAccent = document.querySelector('#pg-accent');
 const pgRadius = document.querySelector('#pg-radius');
@@ -686,8 +875,26 @@ applyPlayground();
 
 const navToggle = document.querySelector('.nav-toggle');
 const primaryNav = document.querySelector('#primary-nav');
-navToggle?.addEventListener('click', () => {
-  const open = navToggle.getAttribute('aria-expanded') !== 'true';
-  navToggle.setAttribute('aria-expanded', String(open));
+
+function setNavOpen(open) {
+  navToggle?.setAttribute('aria-expanded', String(open));
   primaryNav?.classList.toggle('is-open', open);
+}
+
+navToggle?.addEventListener('click', () => {
+  setNavOpen(navToggle.getAttribute('aria-expanded') !== 'true');
 });
+
+primaryNav?.addEventListener('click', (event) => {
+  if (event.target.closest?.('a') && navToggle?.getAttribute('aria-expanded') === 'true') {
+    setNavOpen(false);
+  }
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && navToggle?.getAttribute('aria-expanded') === 'true') {
+    setNavOpen(false);
+    navToggle.focus();
+  }
+});
+

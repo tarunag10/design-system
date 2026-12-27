@@ -11,29 +11,59 @@ let loadCount = 0;
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
-async function loadApp({ storedTheme, storedShortlist, prefersDark = false } = {}) {
+async function loadApp({
+  storedTheme,
+  storedShortlist,
+  prefersDark = false,
+  clipboard = 'ok',
+  execCommand
+} = {}) {
   const dom = new JSDOM(indexHtml, { url: 'https://example.test/' });
   const { window } = dom;
   const copied = [];
   const downloads = [];
+  const revokes = [];
 
   window.matchMedia = () => ({
     matches: Boolean(prefersDark),
     addEventListener() {},
     removeEventListener() {}
   });
-  Object.defineProperty(window.navigator, 'clipboard', {
-    value: {
-      writeText: async (value) => {
-        copied.push(value);
-      }
-    },
-    configurable: true
-  });
+  if (clipboard === 'ok') {
+    Object.defineProperty(window.navigator, 'clipboard', {
+      value: {
+        writeText: async (value) => {
+          copied.push(value);
+        }
+      },
+      configurable: true
+    });
+  } else if (clipboard === 'rejects') {
+    Object.defineProperty(window.navigator, 'clipboard', {
+      value: {
+        writeText: async () => {
+          throw new Error('clipboard permission denied');
+        }
+      },
+      configurable: true
+    });
+  } else {
+    Object.defineProperty(window.navigator, 'clipboard', { value: undefined, configurable: true });
+  }
+  if (execCommand !== undefined) {
+    window.document.execCommand = () => Boolean(execCommand);
+  }
   window.URL.createObjectURL = () => 'blob:mock-url';
-  window.URL.revokeObjectURL = () => {};
+  window.URL.revokeObjectURL = (url) => {
+    revokes.push(url);
+  };
+  const nativeAnchorClick = window.HTMLAnchorElement.prototype.click;
   window.HTMLAnchorElement.prototype.click = function click() {
-    downloads.push({ download: this.download, href: this.href });
+    if (this.hasAttribute('download')) {
+      downloads.push({ download: this.download, href: this.href, isConnected: this.isConnected });
+      return;
+    }
+    return nativeAnchorClick.call(this);
   };
 
   if (storedTheme !== undefined) window.localStorage.setItem(THEME_KEY, storedTheme);
@@ -57,7 +87,7 @@ async function loadApp({ storedTheme, storedShortlist, prefersDark = false } = {
   loadCount += 1;
   await import(`../src/app.js?case=${loadCount}`);
 
-  return { dom, window, copied, downloads, document: window.document };
+  return { dom, window, copied, downloads, revokes, document: window.document };
 }
 
 test('app renders tokens, contrast table, patterns, filters, and guidance', async () => {
@@ -65,7 +95,18 @@ test('app renders tokens, contrast table, patterns, filters, and guidance', asyn
 
   assert.equal(document.querySelectorAll('#tokens .token-card').length, 10);
   assert.equal(document.querySelectorAll('#tokens .token-actions button').length, 4);
-  assert.equal(document.querySelectorAll('#contrast tr').length, 5);
+
+  const contrastRows = [...document.querySelectorAll('#contrast tr')];
+  assert.equal(contrastRows.length, 28);
+  assert.deepEqual(
+    [...new Set(contrastRows.map((row) => row.children[1].textContent))],
+    ['light', 'dark']
+  );
+  const lightTagRow = contrastRows.find(
+    (row) => row.children[0].textContent === 'Tag text' && row.children[1].textContent === 'light'
+  );
+  assert.ok(Number.parseFloat(lightTagRow.children[3].textContent) >= 4.5);
+  assert.ok(contrastRows.every((row) => !/Review/.test(row.children[4].textContent)));
 
   const cards = document.querySelectorAll('#patterns .pattern-card');
   assert.equal(cards.length, 5);
@@ -236,12 +277,18 @@ test('pattern snippet and recipe copy buttons use the clicked pattern', async ()
 });
 
 test('download JSON tokens triggers a JSON file download', async () => {
-  const { document, downloads, dom } = await loadApp();
+  const { document, downloads, revokes, dom } = await loadApp();
 
   document.querySelector('#download-json-tokens').click();
+  await flush();
 
   assert.equal(downloads.length, 1);
   assert.equal(downloads[0].download, 'open-access-uk-tokens.json');
+  // The anchor must be in the document when clicked (Safari/Firefox ignore detached anchors).
+  assert.equal(downloads[0].isConnected, true);
+  // No leftover anchor or element in the page.
+  assert.equal(document.querySelectorAll('a[download]').length, 0);
+  assert.equal(revokes.length, 1);
 
   dom.window.close();
 });
@@ -275,6 +322,147 @@ test('navigation toggle flips aria-expanded and menu class', async () => {
   navToggle.click();
   assert.equal(navToggle.getAttribute('aria-expanded'), 'false');
   assert.equal(nav.classList.contains('is-open'), false);
+
+  dom.window.close();
+});
+
+test('navigation closes on Escape and returns focus to the toggle', async () => {
+  const { document, window, dom } = await loadApp();
+  const navToggle = document.querySelector('.nav-toggle');
+  const nav = document.querySelector('#primary-nav');
+
+  navToggle.click();
+  assert.equal(navToggle.getAttribute('aria-expanded'), 'true');
+
+  document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.equal(navToggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(nav.classList.contains('is-open'), false);
+  assert.equal(document.activeElement, navToggle);
+
+  dom.window.close();
+});
+
+test('navigation closes after choosing a link on narrow screens', async () => {
+  const { document, dom } = await loadApp();
+  const navToggle = document.querySelector('.nav-toggle');
+  const nav = document.querySelector('#primary-nav');
+
+  navToggle.click();
+  nav.querySelector('a').click();
+
+  assert.equal(navToggle.getAttribute('aria-expanded'), 'false');
+  assert.equal(nav.classList.contains('is-open'), false);
+
+  dom.window.close();
+});
+
+test('shortlist toggle keeps keyboard focus on the same pattern button', async () => {
+  const { document, dom } = await loadApp();
+
+  const firstToggle = document.querySelector('#patterns .toggle-shortlist');
+  firstToggle.click();
+
+  const restored = document.activeElement;
+  assert.equal(restored.dataset.patternName, 'Risk card');
+  assert.equal(restored.textContent, 'Saved');
+  assert.equal(restored.getAttribute('aria-pressed'), 'true');
+
+  dom.window.close();
+});
+
+test('shortlist toggle preserves the active pattern filter', async () => {
+  const { document, dom } = await loadApp();
+  const select = document.querySelector('#pattern-type');
+
+  select.value = 'document';
+  select.dispatchEvent(new dom.window.Event('change', { bubbles: true }));
+  document.querySelector('#patterns .toggle-shortlist').click();
+
+  const cards = document.querySelectorAll('#patterns .pattern-card');
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].querySelector('h2').textContent, 'Document upload');
+  assert.equal(cards[0].classList.contains('is-shortlisted'), true);
+
+  dom.window.close();
+});
+
+test('pattern action buttons carry pattern-specific accessible names', async () => {
+  const { document, dom } = await loadApp();
+
+  const card = document.querySelector('#patterns .pattern-card');
+  assert.equal(card.querySelector('.copy-snippet').getAttribute('aria-label'), 'Copy Risk card snippet');
+  assert.equal(card.querySelector('.copy-recipe').getAttribute('aria-label'), 'Copy Risk card implementation recipe');
+  assert.equal(card.querySelector('.toggle-shortlist').getAttribute('aria-label'), 'Save Risk card to shortlist');
+
+  dom.window.close();
+});
+
+test('copy reports success through the live region', async () => {
+  const { document, dom } = await loadApp();
+
+  document.querySelector('#copy-css-tokens').click();
+  await flush();
+
+  const status = document.querySelector('#copy-status');
+  assert.equal(status.getAttribute('role'), 'status');
+  assert.equal(status.textContent, 'Copied CSS tokens');
+
+  dom.window.close();
+});
+
+test('copy falls back to execCommand when the clipboard API is missing', async () => {
+  const { document, dom } = await loadApp({ clipboard: 'missing', execCommand: true });
+
+  const button = document.querySelector('#copy-css-tokens');
+  button.click();
+  await flush();
+
+  assert.equal(button.textContent, 'Copied');
+  assert.equal(button.dataset.copyState, 'copied');
+  // The temporary textarea used for the legacy fallback is cleaned up.
+  assert.equal(document.querySelectorAll('textarea').length, 0);
+
+  dom.window.close();
+});
+
+test('copy reports failure when neither clipboard path succeeds', async () => {
+  const { document, dom } = await loadApp({ clipboard: 'missing', execCommand: false });
+
+  const button = document.querySelector('#copy-css-tokens');
+  button.click();
+  await flush();
+
+  assert.equal(button.textContent, 'Copy failed');
+  assert.equal(button.dataset.copyState, 'failed');
+  assert.equal(document.querySelector('#copy-status').textContent, 'Could not copy CSS tokens');
+
+  dom.window.close();
+});
+
+test('copy retries the legacy path when clipboard.writeText rejects', async () => {
+  const { document, dom } = await loadApp({ clipboard: 'rejects', execCommand: true });
+
+  const button = document.querySelector('#copy-css-tokens');
+  button.click();
+  await flush();
+
+  assert.equal(button.textContent, 'Copied');
+  assert.equal(button.dataset.copyState, 'copied');
+
+  dom.window.close();
+});
+
+test('skip link moves focus to the main content landmark', async () => {
+  const { document, dom } = await loadApp();
+  const skipLink = document.querySelector('.skip-link');
+  const main = document.querySelector('#main-content');
+
+  assert.equal(skipLink.getAttribute('href'), '#main-content');
+  assert.equal(main.getAttribute('tabindex'), '-1');
+
+  skipLink.click();
+
+  assert.equal(document.activeElement, main);
 
   dom.window.close();
 });

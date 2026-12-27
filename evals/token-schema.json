@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "description": "Contract for the token object exported by src/tokens.js",
+  "requiredGroups": ["color", "radius", "space", "type", "focus"],
+  "colorKeys": ["background", "text", "muted", "line", "surface", "blue", "green", "amber", "red", "focus"]
+}

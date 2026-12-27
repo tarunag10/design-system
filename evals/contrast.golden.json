@@ -1,0 +1,320 @@
+{
+  "version": 1,
+  "source": "src/theme-tokens.js (values must match styles.css)",
+  "pairs": [
+    {
+      "name": "Body text",
+      "foreground": "ink",
+      "background": "paper",
+      "min": 7
+    },
+    {
+      "name": "Card text",
+      "foreground": "ink",
+      "background": "surface",
+      "min": 4.5
+    },
+    {
+      "name": "Panel text",
+      "foreground": "ink",
+      "background": "paper-2",
+      "min": 4.5
+    },
+    {
+      "name": "Secondary text",
+      "foreground": "ink-muted",
+      "background": "paper",
+      "min": 4.5
+    },
+    {
+      "name": "Secondary text on card",
+      "foreground": "ink-muted",
+      "background": "surface",
+      "min": 4.5
+    },
+    {
+      "name": "Primary action",
+      "foreground": "accent-ink",
+      "background": "accent",
+      "min": 4.5
+    },
+    {
+      "name": "Tag text",
+      "foreground": "accent",
+      "background": "accent-soft",
+      "min": 4.5
+    },
+    {
+      "name": "Link text",
+      "foreground": "teal",
+      "background": "paper",
+      "min": 4.5
+    },
+    {
+      "name": "Success text",
+      "foreground": "success",
+      "background": "paper",
+      "min": 4.5
+    },
+    {
+      "name": "Warning text",
+      "foreground": "warning",
+      "background": "paper",
+      "min": 4.5
+    },
+    {
+      "name": "Error text",
+      "foreground": "danger",
+      "background": "paper",
+      "min": 4.5
+    },
+    {
+      "name": "Focus indicator",
+      "foreground": "focus-ring",
+      "background": "paper",
+      "min": 3
+    },
+    {
+      "name": "Focus indicator on card",
+      "foreground": "focus-ring",
+      "background": "surface",
+      "min": 3
+    },
+    {
+      "name": "Border and divider",
+      "foreground": "line",
+      "background": "paper",
+      "min": 3
+    }
+  ],
+  "themes": {
+    "light": [
+      {
+        "name": "Body text",
+        "foreground": "#1f1e1c",
+        "background": "#faf9f5",
+        "ratio": 15.81,
+        "min": 7,
+        "rating": "AAA"
+      },
+      {
+        "name": "Card text",
+        "foreground": "#1f1e1c",
+        "background": "#ffffff",
+        "ratio": 16.66,
+        "min": 4.5,
+        "rating": "AAA"
+      },
+      {
+        "name": "Panel text",
+        "foreground": "#1f1e1c",
+        "background": "#f5f4ee",
+        "ratio": 15.12,
+        "min": 4.5,
+        "rating": "AAA"
+      },
+      {
+        "name": "Secondary text",
+        "foreground": "#56524a",
+        "background": "#faf9f5",
+        "ratio": 7.38,
+        "min": 4.5,
+        "rating": "AAA"
+      },
+      {
+        "name": "Secondary text on card",
+        "foreground": "#56524a",
+        "background": "#ffffff",
+        "ratio": 7.77,
+        "min": 4.5,
+        "rating": "AAA"
+      },
+      {
+        "name": "Primary action",
+        "foreground": "#ffffff",
+        "background": "#b03a0b",
+        "ratio": 6.08,
+        "min": 4.5,
+        "rating": "AA"
+      },
+      {
+        "name": "Tag text",
+        "foreground": "#b03a0b",
+        "background": "#f6e7df",
+        "ratio": 5.04,
+        "min": 4.5,
+        "rating": "AA"
+      },
+      {
+        "name": "Link text",
+        "foreground": "#0f5b5b",
+        "background": "#faf9f5",
+        "ratio": 7.47,
+        "min": 4.5,
+        "rating": "AAA"
+      },
+      {
+        "name": "Success text",
+        "foreground": "#1a6a3c",
+        "background": "#faf9f5",
+        "ratio": 6.29,
+        "min": 4.5,
+        "rating": "AA"
+      },
+      {
+        "name": "Warning text",
+        "foreground": "#8a5a00",
+        "background": "#faf9f5",
+        "ratio": 5.63,
+        "min": 4.5,
+        "rating": "AA"
+      },
+      {
+        "name": "Error text",
+        "foreground": "#b42318",
+        "background": "#faf9f5",
+        "ratio": 6.24,
+        "min": 4.5,
+        "rating": "AA"
+      },
+      {
+        "name": "Focus indicator",
+        "foreground": "#b03a0b",
+        "background": "#faf9f5",
+        "ratio": 5.77,
+        "min": 3,
+        "rating": "AA"
+      },
+      {
+        "name": "Focus indicator on card",
+        "foreground": "#b03a0b",
+        "background": "#ffffff",
+        "ratio": 6.08,
+        "min": 3,
+        "rating": "AA"
+      },
+      {
+        "name": "Border and divider",
+        "foreground": "#8f8b80",
+        "background": "#faf9f5",
+        "ratio": 3.23,
+        "min": 3,
+        "rating": "AA large"
+      }
+    ],
+    "dark": [
+      {
+        "name": "Body text",
+        "foreground": "#f6f4ee",
+        "background": "#1c1a17",
+        "ratio": 15.79,
+        "min": 7,
+        "rating": "AAA"
+      },
+      {
+        "name": "Card text",
+        "foreground": "#f6f4ee",
+        "background": "#2b2824",
+        "ratio": 13.34,
+        "min": 4.5,
+        "rating": "AAA"
+      },
+      {
+        "name": "Panel text",
+        "foreground": "#f6f4ee",
+        "background": "#262320",
+        "ratio": 14.21,
+        "min": 4.5,
+        "rating": "AAA"
+      },
+      {
+        "name": "Secondary text",
+        "foreground": "#bdb7ab",
+        "background": "#1c1a17",
+        "ratio": 8.7,
+        "min": 4.5,
+        "rating": "AAA"
+      },
+      {
+        "name": "Secondary text on card",
+        "foreground": "#bdb7ab",
+        "background": "#2b2824",
+        "ratio": 7.35,
+        "min": 4.5,
+        "rating": "AAA"
+      },
+      {
+        "name": "Primary action",
+        "foreground": "#1c1a17",
+        "background": "#e8997a",
+        "ratio": 7.66,
+        "min": 4.5,
+        "rating": "AAA"
+      },
+      {
+        "name": "Tag text",
+        "foreground": "#e8997a",
+        "background": "#3a2c25",
+        "ratio": 5.92,
+        "min": 4.5,
+        "rating": "AA"
+      },
+      {
+        "name": "Link text",
+        "foreground": "#5fc9c9",
+        "background": "#1c1a17",
+        "ratio": 8.83,
+        "min": 4.5,
+        "rating": "AAA"
+      },
+      {
+        "name": "Success text",
+        "foreground": "#5fd08a",
+        "background": "#1c1a17",
+        "ratio": 8.99,
+        "min": 4.5,
+        "rating": "AAA"
+      },
+      {
+        "name": "Warning text",
+        "foreground": "#e0b150",
+        "background": "#1c1a17",
+        "ratio": 8.74,
+        "min": 4.5,
+        "rating": "AAA"
+      },
+      {
+        "name": "Error text",
+        "foreground": "#f0857c",
+        "background": "#1c1a17",
+        "ratio": 6.9,
+        "min": 4.5,
+        "rating": "AA"
+      },
+      {
+        "name": "Focus indicator",
+        "foreground": "#e8997a",
+        "background": "#1c1a17",
+        "ratio": 7.66,
+        "min": 3,
+        "rating": "AAA"
+      },
+      {
+        "name": "Focus indicator on card",
+        "foreground": "#e8997a",
+        "background": "#2b2824",
+        "ratio": 6.47,
+        "min": 3,
+        "rating": "AA"
+      },
+      {
+        "name": "Border and divider",
+        "foreground": "#787266",
+        "background": "#1c1a17",
+        "ratio": 3.64,
+        "min": 3,
+        "rating": "AA large"
+      }
+    ]
+  }
+}

@@ -122,12 +122,12 @@ function bundleJs(entryFile, outputFile) {
   const moduleVarNames = new Map();
 
   // Precompute names so the entry can destructure imports after dependencies are emitted.
+  // Names are derived from the path relative to the project root (not the absolute
+  // path) so the committed bundle is byte-identical on every machine.
   for (let i = 1; i < allFiles.length; i++) {
     const file = allFiles[i];
-    moduleVarNames.set(
-      file,
-      `__m${i}_${file.replace(/[^a-zA-Z0-9]/g, '_').replace(/_+/g, '_')}`
-    );
+    const relativeName = relative(root, file).replace(/\\/g, '/').replace(/[^a-zA-Z0-9]/g, '_').replace(/_+/g, '_');
+    moduleVarNames.set(file, `__m${i}_${relativeName}`);
   }
 
   function importBindings(file) {
@@ -181,7 +181,8 @@ function bundleJs(entryFile, outputFile) {
       body = body.replace(imp.full, `const { ${destructures} } = ${modVar};`);
     }
   }
-  bundled.push(`// ===== ${relative(root, entryPath)} =====\n${body}\n`);
+  const entryMarker = `// ===== ${relative(root, entryPath)} =====`;
+  bundled.push(`${body.startsWith(entryMarker) ? '' : `${entryMarker}\n`}${body}\n`);
 
   mkdirSync(dirname(outputFile), { recursive: true });
   writeFileSync(outputFile, bundled.join('\n'));
@@ -215,7 +216,8 @@ function bundleCss(entryFile, outputFile) {
     const combined = localParts.join('').trim();
     if (combined) {
       const rel = relative(root, file);
-      parts.push(`/* ===== ${rel} ===== */\n${combined}\n`);
+      const marker = `/* ===== ${rel} ===== */`;
+      parts.push(`${combined.startsWith(marker) ? '' : `${marker}\n`}${combined}\n`);
     }
   }
 
@@ -226,6 +228,28 @@ function bundleCss(entryFile, outputFile) {
 }
 
 const mode = process.argv[2] || 'all';
+const srcDir = resolve(root, 'src');
+const appBundle = resolve(srcDir, 'app.js');
+const sourceEntry = resolve(srcDir, 'app.source.js');
+const hasSourceEntry = existsSync(sourceEntry);
+
+function buildJs() {
+  if (mode !== 'js' && mode !== 'all') return;
+  if (!existsSync(srcDir)) return;
+
+  // src/app.source.js is the readable entry (with imports). Fall back to the
+  // legacy in-place bundle when a project has no separate source entry.
+  if (hasSourceEntry) {
+    console.log('Building JS bundle for app.source.js...');
+    bundleJs(sourceEntry, appBundle);
+    return;
+  }
+
+  if (existsSync(appBundle)) {
+    console.log('Building JS bundle for app.js...');
+    bundleJs(appBundle, appBundle);
+  }
+}
 
 if (bundleMode) {
   if (mode === 'css' || mode === 'all') {
@@ -236,26 +260,17 @@ if (bundleMode) {
     }
   }
 
-  if (mode === 'js' || mode === 'all') {
-    const srcDir = resolve(root, 'src');
-    if (existsSync(srcDir)) {
-      const entries = ['app.js'];
-      for (const entry of entries) {
-        const entryFile = resolve(srcDir, entry);
-        if (existsSync(entryFile)) {
-          console.log(`Building JS bundle for ${entry}...`);
-          bundleJs(entryFile, entryFile);
-        }
-      }
-    }
-  }
-
+  buildJs();
   console.log('Build complete (bundled output committed)');
 } else {
-  // Verify mode: check that the committed bundle has no broken shared references
+  // No parent shared/ directory: rebuild the JS bundle from local sources when
+  // a source entry exists, then verify the committed bundle has no broken
+  // shared references.
+  if (hasSourceEntry) buildJs();
+
   let ok = true;
   const cssFile = resolve(root, 'styles.css');
-  const jsFile = resolve(root, 'src/app.js');
+  const jsFile = appBundle;
 
   if (existsSync(cssFile)) {
     const css = readFileSync(cssFile, 'utf8');

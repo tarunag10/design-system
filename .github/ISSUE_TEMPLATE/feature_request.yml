@@ -1,0 +1,21 @@
+name: Feature request
+description: Suggest a new component, token, or accessibility improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does this solve?
+      description: Describe the user need, not the implementation.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+  - type: checkboxes
+    id: a11y
+    attributes:
+      label: Accessibility
+      options:
+        - label: The proposal meets WCAG 2.2 AA (focus visible, labels, contrast)
