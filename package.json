@@ -12,6 +12,6 @@
   },
   "license": "MIT",
   "devDependencies": {
-    "jsdom": "^29.1.1"
+    "jsdom": "^31.3.0"
   }
 }
